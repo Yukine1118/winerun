@@ -7,23 +7,73 @@ export interface ReelConfig {
   items: string[];
 }
 
-/** 進階版的預設轉輪（每個人可以在自己手機上改） */
+/** 進階版的預設轉輪：超商買得到的東西（每個人可以在自己手機上改） */
 export const DEFAULT_REELS: ReelConfig[] = [
-  { label: "基酒", items: ["琴酒", "伏特加", "蘭姆酒", "龍舌蘭", "威士忌", "白蘭地", "燒酎", "梅酒"] },
+  {
+    label: "基酒",
+    items: [
+      "角瓶威士忌",
+      "尊美醇威士忌",
+      "英人琴酒",
+      "野格",
+      "Choya梅酒",
+      "月桂冠清酒",
+      "高粱／大麴",
+      "韓國燒酒",
+      "貝禮詩奶酒",
+      "白蘭姆酒",
+    ],
+  },
   {
     label: "軟飲",
     items: [
-      "通寧水", "可樂", "雪碧", "蘇打水", "柳橙汁", "蔓越莓汁",
-      "薑汁汽水", "綠茶", "烏龍茶", "可爾必思", "蘋果汁", "能量飲料",
+      "冬瓜茶",
+      "黑松沙士",
+      "蘋果西打",
+      "雪碧",
+      "CC Lemon",
+      "氣泡水",
+      "無糖濃綠茶",
+      "楊桃汁",
+      "酸梅湯",
+      "原味Red Bull",
+      "無糖Red Bull",
+      "火龍果Red Bull",
     ],
   },
-  { label: "加料", items: ["檸檬片", "萊姆角", "薄荷葉", "鹽口杯", "蜂蜜", "話梅", "冰塊加滿", "什麼都不加"] },
+  {
+    // 冰品和下酒的 Pairing 也放這裡
+    label: "加料／下酒",
+    items: [
+      "冰塊杯加滿",
+      "葡萄果實冰",
+      "巧克力酷繽沙",
+      "冬瓜檸檬冰沙",
+      "芒果冰沙",
+      "河馬巧克力（配著吃）",
+      "鐵蛋（配著吃）",
+      "什麼都不加",
+    ],
+  },
 ];
 
-/** 酒單和酒譜都還是空的時候，基本版先用這些經典調酒 */
-export const CLASSIC_DRINKS = [
-  "琴通寧", "螺絲起子", "自由古巴", "莫希托", "龍舌蘭日出", "威士忌可樂",
-  "長島冰茶", "鹹狗", "柯夢波丹", "瑪格麗特", "Highball", "深水炸彈",
+/** 酒單和酒譜都還是空的時候，基本版先用這些超商特調 */
+export const CLASSIC_DRINKS: string[] = [
+  "角瓶威士忌＋冬瓜茶",
+  "Choya梅酒＋氣泡水",
+  "野格＋黑松沙士",
+  "英人琴酒＋雪碧",
+  "月桂冠清酒＋蘋果西打",
+  "高粱＋CC Lemon",
+  "琴酒＋楊桃汁＋無糖紅牛",
+  "高粱＋酸梅湯＋無糖紅牛",
+  "野格＋濃綠茶＋原味紅牛",
+  "龍舌蘭＋檸檬飲＋火龍果紅牛",
+  "貝禮詩奶酒＋無糖綠茶",
+  "韓國燒酒＋啤酒（燒啤）",
+  "蜂蜜威士忌＋冬瓜檸檬冰沙",
+  "高粱＋葡萄果實冰",
+  "愛爾蘭威士忌＋巧克力酷繽沙",
 ];
 
 export const MAX_REEL_ITEMS = 30;
@@ -73,6 +123,30 @@ export function comboName(values: readonly (string | null)[]): string {
   return values.filter((v): v is string => Boolean(v)).join(" + ");
 }
 
+/** 品牌名稱裡的關鍵字 → 酒譜的基酒分類（照順序比對，先比到的算） */
+const SPIRIT_KEYWORDS: [string, string][] = [
+  ["奶酒", "利口酒"],
+  ["梅酒", "利口酒"],
+  ["野格", "利口酒"],
+  ["威士忌", "威士忌"],
+  ["琴酒", "琴酒"],
+  ["伏特加", "伏特加"],
+  ["蘭姆", "蘭姆酒"],
+  ["龍舌蘭", "龍舌蘭"],
+  ["白蘭地", "白蘭地"],
+  ["清酒", "清酒／燒酎"],
+  ["燒酒", "清酒／燒酎"],
+  ["燒酎", "清酒／燒酎"],
+  ["啤酒", "啤酒"],
+  ["葡萄酒", "葡萄酒"],
+];
+
+/** 從酒名猜基酒分類，猜不到就回傳空字串（例如「角瓶威士忌」→「威士忌」） */
+export function guessBaseSpirit(name: string): string {
+  if ((BASE_SPIRITS as readonly string[]).includes(name)) return name;
+  return SPIRIT_KEYWORDS.find(([keyword]) => name.includes(keyword))?.[1] ?? "";
+}
+
 /** 把抽到的組合轉成酒譜草稿（第一個轉輪當基酒） */
 export function comboToRecipeDraft(values: readonly (string | null)[]): {
   name: string;
@@ -83,7 +157,7 @@ export function comboToRecipeDraft(values: readonly (string | null)[]): {
   const first = values[0] ?? "";
   return {
     name: comboName(values).slice(0, 40),
-    base_spirit: (BASE_SPIRITS as readonly string[]).includes(first) ? first : "",
+    base_spirit: guessBaseSpirit(first),
     ingredients: parts.map((name) => ({ name, amount: "" })),
   };
 }

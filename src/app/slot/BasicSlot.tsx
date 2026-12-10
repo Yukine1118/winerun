@@ -87,7 +87,7 @@ export function BasicSlot() {
 
       <p className="text-center text-xs text-zinc-500">
         {usingClassics
-          ? "酒單和酒譜都還是空的，先用經典調酒來抽"
+          ? "酒單和酒譜都還是空的，先用超商特調來抽"
           : `從 ${items.length} 款酒裡面抽${roomCode && roomDrinks.length > 0 ? `（含房間 ${roomCode} 的酒單）` : ""}`}
       </p>
 

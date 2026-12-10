@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  CLASSIC_DRINKS,
   DEFAULT_REELS,
+  MAX_ITEM_LENGTH,
+  MAX_REEL_ITEMS,
   comboName,
+  guessBaseSpirit,
   comboToRecipeDraft,
   loadReels,
   mergeNames,
@@ -112,6 +116,39 @@ describe("loadReels", () => {
   it("讀回自訂清單（允許某個轉輪是空的）", () => {
     const reels = loadReels(JSON.stringify([["高粱", "高粱", 5], ["養樂多"], []]));
     expect(reels.map((r) => r.items)).toEqual([["高粱"], ["養樂多"], []]);
-    expect(reels.map((r) => r.label)).toEqual(["基酒", "軟飲", "加料"]);
+    expect(reels.map((r) => r.label)).toEqual(["基酒", "軟飲", "加料／下酒"]);
+  });
+});
+
+describe("guessBaseSpirit", () => {
+  it("從超商品牌名稱猜出基酒分類", () => {
+    expect(guessBaseSpirit("角瓶威士忌")).toBe("威士忌");
+    expect(guessBaseSpirit("尊美醇威士忌")).toBe("威士忌");
+    expect(guessBaseSpirit("英人琴酒")).toBe("琴酒");
+    expect(guessBaseSpirit("Choya梅酒")).toBe("利口酒");
+    expect(guessBaseSpirit("貝禮詩奶酒")).toBe("利口酒");
+    expect(guessBaseSpirit("野格")).toBe("利口酒");
+    expect(guessBaseSpirit("月桂冠清酒")).toBe("清酒／燒酎");
+    expect(guessBaseSpirit("韓國燒酒")).toBe("清酒／燒酎");
+    expect(guessBaseSpirit("白蘭姆酒")).toBe("蘭姆酒");
+  });
+  it("分類本身也認得；猜不到就留空", () => {
+    expect(guessBaseSpirit("伏特加")).toBe("伏特加");
+    expect(guessBaseSpirit("高粱／大麴")).toBe("");
+  });
+});
+
+describe("預設清單", () => {
+  it("每個項目都符合自訂清單的限制（長度、數量、不重複），存起來再讀回來不會變", () => {
+    for (const reel of DEFAULT_REELS) {
+      expect(reel.items.length).toBeLessThanOrEqual(MAX_REEL_ITEMS);
+      expect(new Set(reel.items).size).toBe(reel.items.length);
+      for (const item of reel.items) expect(item.length).toBeLessThanOrEqual(MAX_ITEM_LENGTH);
+    }
+    expect(loadReels(JSON.stringify(DEFAULT_REELS.map((r) => r.items)))).toEqual(DEFAULT_REELS);
+  });
+  it("經典特調不重複，而且放得進酒單（40 字以內）", () => {
+    expect(new Set(CLASSIC_DRINKS).size).toBe(CLASSIC_DRINKS.length);
+    for (const name of CLASSIC_DRINKS) expect(name.length).toBeLessThanOrEqual(40);
   });
 });

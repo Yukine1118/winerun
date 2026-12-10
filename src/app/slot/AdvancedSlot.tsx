@@ -18,7 +18,7 @@ import {
 
 const STORAGE_KEY = "winerun:slotReels";
 
-/** 進階版：基酒、軟飲、加料各一個轉輪，可以鎖定、可以自訂內容 */
+/** 進階版：基酒、軟飲、加料／下酒各一個轉輪，可以鎖定、可以自訂內容 */
 export function AdvancedSlot() {
   const router = useRouter();
   const [reels, setReels] = useState<ReelConfig[]>(DEFAULT_REELS);
