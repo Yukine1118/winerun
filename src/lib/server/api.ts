@@ -49,7 +49,7 @@ export function describeServerError(err: unknown): string {
     return "Supabase 金鑰不正確：請檢查 SUPABASE_SECRET_KEY 是否貼了完整的 sb_secret_ 金鑰";
   }
   if (/fetch failed|ENOTFOUND|invalid url/i.test(message)) {
-    return "連不到 Supabase：請檢查 NEXT_PUBLIC_SUPABASE_URL 是否正確（https://xxxx.supabase.co，後面不要加其他路徑）";
+    return "連不到資料庫：Supabase 免費專案超過 7 天沒人用會自動暫停，請到 Supabase 後台按 Restore（之前都正常的話，幾乎都是這個原因）。如果是第一次設定，請檢查 NEXT_PUBLIC_SUPABASE_URL 是否正確";
   }
   if (code === "PGRST205" || code === "42P01") {
     return "資料庫裡找不到資料表：請在 Supabase 的 SQL Editor 執行 supabase/migrations/001_init.sql";
