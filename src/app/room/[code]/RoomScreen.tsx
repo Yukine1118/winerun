@@ -74,14 +74,14 @@ export function RoomScreen({ code }: { code: string }) {
   return (
     <>
       <ShareCode code={code} />
-      <Card className="flex items-center justify-between">
+      <Card className="flex items-center justify-between gap-2">
         <span>
           我是 <b className="text-amber-400">{me.nickname}</b>
           {isHost && <span className="ml-2 rounded bg-amber-400/20 px-2 py-0.5 text-xs text-amber-300">主持人</span>}
         </span>
         <Button
           variant="ghost"
-          className="min-h-0 px-2 py-1 text-sm"
+          className="min-h-11 shrink-0 px-3 py-1 text-sm"
           onClick={() => {
             if (confirm("確定要離開？之後要用代碼重新加入（會變成新的成員）")) {
               clearSession(code);
@@ -94,10 +94,10 @@ export function RoomScreen({ code }: { code: string }) {
       </Card>
 
       <nav className="flex gap-2 text-sm">
-        <Link href="/recipes" className="flex-1 rounded-xl bg-zinc-900 py-2 text-center text-zinc-300">
+        <Link href="/recipes" className="flex-1 rounded-xl bg-zinc-900 py-3 text-center text-zinc-300">
           📖 酒譜
         </Link>
-        <Link href="/slot" className="flex-1 rounded-xl bg-zinc-900 py-2 text-center text-zinc-300">
+        <Link href="/slot" className="flex-1 rounded-xl bg-zinc-900 py-3 text-center text-zinc-300">
           🎰 拉霸機
         </Link>
       </nav>

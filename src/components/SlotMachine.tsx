@@ -108,7 +108,7 @@ export function SlotMachine({ reels, lockable = false, onResult }: Props) {
                   disabled={spinning || values[i] === null}
                   onClick={() => setLocked((l) => l.map((v, j) => (j === i ? !v : v)))}
                   aria-pressed={locked[i]}
-                  className={`rounded-lg py-1.5 text-xs disabled:opacity-40 ${
+                  className={`min-h-11 rounded-lg py-1.5 text-xs disabled:opacity-40 ${
                     locked[i] ? "bg-amber-400 font-bold text-zinc-950" : "bg-zinc-800 text-zinc-300"
                   }`}
                 >

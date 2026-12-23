@@ -1,6 +1,7 @@
 // 資料表的 TypeScript 型別（和 supabase/migrations/001_init.sql 對應）
 
-export type RoomStatus = "lobby" | "grouping" | "choosing" | "revealed";
+// 資料庫的 check 也允許 "grouping"，但程式從來沒有寫入過，所以型別不列出來（死碼清理）
+export type RoomStatus = "lobby" | "choosing" | "revealed";
 
 export interface Room {
   id: string;

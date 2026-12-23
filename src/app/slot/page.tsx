@@ -14,7 +14,7 @@ export default function SlotPage() {
     <button
       onClick={() => setMode(value)}
       aria-pressed={mode === value}
-      className={`flex-1 rounded-lg py-2 text-sm font-semibold ${
+      className={`min-h-11 flex-1 rounded-lg py-2 text-sm font-semibold ${
         mode === value ? "bg-amber-400 text-zinc-950" : "text-zinc-300"
       }`}
     >

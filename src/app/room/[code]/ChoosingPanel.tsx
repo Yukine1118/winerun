@@ -79,7 +79,7 @@ export function ChoosingPanel({ code, snapshot, round, me, hostToken, onChanged 
                   <button
                     disabled={busy}
                     onClick={() => choose(d.name, d.recipe_id)}
-                    className={`rounded-full px-3 py-1.5 text-sm ${
+                    className={`min-h-11 rounded-full px-3 py-1.5 text-sm ${
                       myChoice?.drink_name === d.name
                         ? "bg-amber-400 text-zinc-950"
                         : "bg-zinc-800 text-zinc-200"
@@ -94,7 +94,7 @@ export function ChoosingPanel({ code, snapshot, round, me, hostToken, onChanged 
                       onClick={() =>
                         run(() => callApi(`${base}/drinks/${d.id}`, {}, { hostToken, method: "DELETE" }))
                       }
-                      className="rounded-r-full bg-zinc-700 px-2 text-sm text-zinc-400"
+                      className="min-w-11 rounded-r-full bg-zinc-700 px-2 text-sm text-zinc-400"
                     >
                       ×
                     </button>
@@ -109,13 +109,13 @@ export function ChoosingPanel({ code, snapshot, round, me, hostToken, onChanged 
           </p>
 
           <form onSubmit={chooseCustom} className="flex gap-2">
-<div className="min-w-0 flex-1">
-            <Input
-              placeholder="自己輸入酒名"
-              value={custom}
-              maxLength={40}
-              onChange={(e) => setCustom(e.target.value)}
-            />
+            <div className="min-w-0 flex-1">
+              <Input
+                placeholder="自己輸入酒名"
+                value={custom}
+                maxLength={40}
+                onChange={(e) => setCustom(e.target.value)}
+              />
             </div>
             <Button type="submit" variant="secondary" className="shrink-0" disabled={busy || !custom.trim()}>
               選這款

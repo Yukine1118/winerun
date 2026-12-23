@@ -83,7 +83,7 @@ export function TeamsPanel({ code, teams, players, meId, hostToken, onChanged }:
             <span className="text-sm text-zinc-400">分成</span>
             <Button
               variant="secondary"
-              className="min-h-10 w-10 px-0 py-0"
+              className="min-h-11 w-11 px-0 py-0"
               disabled={count <= 2}
               onClick={() => setTeamCount(count - 1)}
               aria-label="減少一組"
@@ -93,7 +93,7 @@ export function TeamsPanel({ code, teams, players, meId, hostToken, onChanged }:
             <span className="w-8 text-center text-xl font-bold">{count}</span>
             <Button
               variant="secondary"
-              className="min-h-10 w-10 px-0 py-0"
+              className="min-h-11 w-11 px-0 py-0"
               disabled={count >= maxCount}
               onClick={() => setTeamCount(count + 1)}
               aria-label="增加一組"
@@ -123,10 +123,10 @@ export function TeamsPanel({ code, teams, players, meId, hostToken, onChanged }:
               {mine && <span className="text-xs text-amber-300">我的組</span>}
               {isHost && (
                 <span className="ml-auto flex gap-1">
-                  <button className="px-2 text-sm text-zinc-400" disabled={busy} onClick={() => rename(team)}>
+                  <button className="min-h-11 px-2 text-sm text-zinc-400" disabled={busy} onClick={() => rename(team)}>
                     改名
                   </button>
-                  <button className="px-2 text-sm text-rose-400" disabled={busy} onClick={() => remove(team)}>
+                  <button className="min-h-11 px-2 text-sm text-rose-400" disabled={busy} onClick={() => remove(team)}>
                     刪除
                   </button>
                 </span>
@@ -180,7 +180,7 @@ function PlayerChip({
   const showSelect = canMove && teams.length > 0;
   return (
     <li
-      className={`relative rounded-full px-3 py-1.5 text-sm ${
+      className={`relative inline-flex min-h-11 items-center rounded-full px-3 py-1.5 text-sm ${
         isMe ? "bg-amber-400 text-zinc-950" : "bg-zinc-800 text-zinc-200"
       }`}
     >

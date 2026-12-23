@@ -156,7 +156,7 @@ export function RecipeForm({
             <button
               type="button"
               aria-label={`移除材料 ${i + 1}`}
-              className="shrink-0 px-2 text-xl text-zinc-500"
+              className="min-w-11 shrink-0 px-2 text-xl text-zinc-500"
               onClick={() =>
                 setIngredients((list) =>
                   list.length > 1 ? list.filter((_, j) => j !== i) : [{ name: "", amount: "" }],

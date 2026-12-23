@@ -68,7 +68,7 @@ export function ResultPanel({ code, snapshot, round, me, hostToken, onChanged }:
             <div className="my-1 text-3xl font-black text-amber-400">{incoming.drink}</div>
             <div className="text-sm text-zinc-400">（{incoming.from.name} 準備的）</div>
             {incoming.recipeId && (
-              <Link href={`/recipes/${incoming.recipeId}`} className="mt-2 inline-block text-sm text-amber-300 underline">
+              <Link href={`/recipes/${incoming.recipeId}`} className="mt-1 inline-flex min-h-11 items-center text-sm text-amber-300 underline">
                 📖 看酒譜
               </Link>
             )}
