@@ -11,13 +11,14 @@ export class ApiCallError extends Error {
 export async function callApi<T = unknown>(
   path: string,
   body: unknown = {},
-  options: { hostToken?: string; method?: string } = {},
+  options: { hostToken?: string; recipeToken?: string | null; method?: string } = {},
 ): Promise<T> {
   const res = await fetch(path, {
     method: options.method ?? "POST",
     headers: {
       "Content-Type": "application/json",
       ...(options.hostToken ? { "x-host-token": options.hostToken } : {}),
+      ...(options.recipeToken ? { "x-recipe-token": options.recipeToken } : {}),
     },
     body: JSON.stringify(body),
   });

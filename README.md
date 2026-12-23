@@ -53,8 +53,9 @@
 ### 第一次設定
 
 1. 到 [Supabase](https://supabase.com) 建立免費專案。
-2. 後台 → **SQL Editor** → 貼上 `supabase/migrations/001_init.sql` 全部內容 → **Run**。
-3. 設定三個環境變數（本機放 `.env.local`，範本是 `.env.example`；Vercel 放在
+2. 後台 → **SQL Editor** → 依序貼上 `supabase/migrations/001_init.sql`、`002_recipe_photo_protection.sql`
+   全部內容 → **Run**（⚠️ 002 要在部署新程式之前執行）。
+3. 設定環境變數（本機放 `.env.local`，範本是 `.env.example`；Vercel 放在
    Settings → Environment Variables）：
 
 | 名稱 | 值 | Vercel 類型 |
@@ -62,6 +63,10 @@
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://xxxx.supabase.co` | Config |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…` | Config |
 | `SUPABASE_SECRET_KEY` | `sb_secret_…`（⚠️ 不可外流） | Secret |
+| `RECIPE_ADMIN_PASSWORD` | 管理員密碼（建議 16 字以上） | Secret |
+| `APP_SECRET` | 32 bytes 以上的隨機字串（簽 cookie、雜湊 IP） | Secret |
+| `CRON_SECRET` | 每日清理排程的密鑰 | Secret |
+| `PHOTO_CLEANUP_ENABLED` | `true` 才會真的刪；沒填只 dry-run | Config |
 
 在 Vercel 改完環境變數後，要到 Deployments → ⋯ → **Redeploy** 才會生效。
 
