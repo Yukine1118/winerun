@@ -80,19 +80,32 @@ export function isAdminRequest(req: Request, now = Date.now()): boolean {
 /**
  * 防 CSRF：靠 cookie 授權的變更操作，Origin 必須和自己的網址相同。
  * （cookie 已經是 SameSite=Strict，這是第二層。）
+ * - Origin 協定只接受 http: / https:（本機開發 http://localhost 也能用）
+ * - host 兩邊都轉小寫再比對
+ * - 有 x-forwarded-proto（例如 Vercel）時，Origin 的協定要和它一致
  */
 export function requireSameOrigin(req: Request) {
+  if (!isSameOrigin(req)) throw new ApiError(403, "請從 App 頁面操作（來源檢查失敗）", "bad_origin");
+}
+
+/** 代理標頭可能是 "a, b"，取第一個值 */
+const firstValue = (v: string | null) => (v ?? "").split(",")[0].trim().toLowerCase();
+
+function isSameOrigin(req: Request): boolean {
   const origin = req.headers.get("origin");
-  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-  let ok = false;
-  if (origin && host) {
-    try {
-      ok = new URL(origin).host === host.split(",")[0].trim();
-    } catch {
-      ok = false;
-    }
+  const host = firstValue(req.headers.get("x-forwarded-host") ?? req.headers.get("host"));
+  if (!origin || !host) return false;
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return false;
   }
-  if (!ok) throw new ApiError(403, "請從 App 頁面操作（來源檢查失敗）", "bad_origin");
+  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  if (url.host.toLowerCase() !== host) return false;
+  const proto = firstValue(req.headers.get("x-forwarded-proto"));
+  if (proto && url.protocol !== `${proto}:`) return false;
+  return true;
 }
 
 /** 管理員專用 API：Origin 檢查（變更操作）＋ cookie 驗證 */

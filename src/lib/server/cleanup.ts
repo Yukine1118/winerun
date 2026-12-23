@@ -53,6 +53,17 @@ export interface CleanupReport {
   errors: string[];
 }
 
+/** `.in(...)` 一次最多放幾個值（值都放在網址查詢字串裡，太多會 414 URI Too Long） */
+export const IN_CHUNK = 40;
+
+/** 把陣列切成每塊最多 size 個 */
+export function chunks<T>(items: readonly T[], size = IN_CHUNK): T[][] {
+  if (size < 1) throw new Error("chunk size 要 ≥ 1");
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
 /** 刪 Storage 檔案（用 Storage API），一次最多 100 個 */
 async function removeFiles(paths: string[]) {
   const storage = getAdminSupabase().storage.from(RECIPE_PHOTO_BUCKET);
@@ -63,11 +74,10 @@ async function removeFiles(paths: string[]) {
 }
 
 /**
- * 刪一批照片：先從帳本刪（只刪仍符合條件的列，避免刪到剛被綁定的照片），
+ * 刪一塊照片（最多 IN_CHUNK 個）：先從帳本刪（只刪仍符合條件的列，避免刪到剛被綁定的照片），
  * 再用 Storage API 刪檔；刪檔失敗就把帳本列補回去，下次再試。
  */
-async function deletePhotoRows(paths: string[], kind: "orphan" | "pending"): Promise<number> {
-  if (paths.length === 0) return 0;
+async function deletePhotoChunk(paths: string[], kind: "orphan" | "pending"): Promise<number> {
   const db = getAdminSupabase();
   let q = db.from("photo_uploads").delete().in("path", paths);
   q = kind === "orphan" ? q.is("recipe_id", null).eq("status", "ready") : q.eq("status", "pending");
@@ -84,6 +94,27 @@ async function deletePhotoRows(paths: string[], kind: "orphan" | "pending"): Pro
   }
   return rows.length;
 }
+
+/**
+ * 分塊刪照片。每一塊自己是完整的（帳本和檔案一起刪、或一起保留）；
+ * 某一塊失敗就停下來，回傳已經刪掉的數量和錯誤（後面的塊留到下次排程）。
+ */
+async function deletePhotoRows(
+  paths: string[],
+  kind: "orphan" | "pending",
+): Promise<{ deleted: number; error: unknown }> {
+  let deleted = 0;
+  for (const part of chunks(paths)) {
+    try {
+      deleted += await deletePhotoChunk(part, kind);
+    } catch (err) {
+      return { deleted, error: err };
+    }
+  }
+  return { deleted, error: null };
+}
+
+const errMessage = (err: unknown) => (err instanceof Error ? err.message : String((err as { message?: unknown })?.message ?? err));
 
 export async function runCleanup(dryRun: boolean, now = Date.now()): Promise<CleanupReport> {
   const db = getAdminSupabase();
@@ -113,12 +144,10 @@ export async function runCleanup(dryRun: boolean, now = Date.now()): Promise<Cle
   // 保險：帳本說是孤兒，但其實還有酒譜（包含軟刪除的）的 photo_url 指到它 → 不刪，改成綁上
   const urlToPath = new Map(orphans.map((r) => [photoUrlFromPath(r.path), r.path]));
   const stillUsed = new Map<string, string>();
-  if (urlToPath.size > 0) {
-    const { data: users, error: usersErr } = await db
-      .from("recipes")
-      .select("id, photo_url")
-      .in("photo_url", [...urlToPath.keys()]);
-    if (usersErr) throw usersErr;
+  // 分塊查；任何一塊失敗就整個中止（不知道誰還在用，就不能刪）
+  for (const urls of chunks([...urlToPath.keys()])) {
+    const { data: users, error: usersErr } = await db.from("recipes").select("id, photo_url").in("photo_url", urls);
+    if (usersErr) throwDbError(usersErr);
     for (const u of users ?? []) {
       const path = urlToPath.get(u.photo_url as string);
       if (path && !stillUsed.has(path)) stillUsed.set(path, u.id as string);
@@ -133,11 +162,9 @@ export async function runCleanup(dryRun: boolean, now = Date.now()): Promise<Cle
       const { error } = await db.from("photo_uploads").update({ recipe_id: recipeId }).eq("path", path).is("recipe_id", null);
       if (error) report.errors.push(`補綁照片失敗：${error.message}`);
     }
-    try {
-      report.orphanPhotos.deleted = await deletePhotoRows(toDelete.map((r) => r.path), "orphan");
-    } catch (err) {
-      report.errors.push(`刪孤兒照片失敗：${(err as Error).message}`);
-    }
+    const { deleted, error } = await deletePhotoRows(toDelete.map((r) => r.path), "orphan");
+    report.orphanPhotos.deleted = deleted;
+    if (error) report.errors.push(`刪孤兒照片失敗：${errMessage(error)}`);
   }
 
   // ---------- 2) 殘留佔位 ----------
@@ -151,12 +178,10 @@ export async function runCleanup(dryRun: boolean, now = Date.now()): Promise<Cle
   const pending = (pendingData ?? []).map((r) => r.path as string);
   report.stalePending.found = pending.length;
   if (!dryRun) {
-    try {
-      // 檔案可能已經傳上去了（程式在記帳前中斷），一起用 remove() 刪；不存在也沒關係
-      report.stalePending.deleted = await deletePhotoRows(pending, "pending");
-    } catch (err) {
-      report.errors.push(`清殘留佔位失敗：${(err as Error).message}`);
-    }
+    // 檔案可能已經傳上去了（程式在記帳前中斷），一起用 remove() 刪；不存在也沒關係
+    const { deleted, error } = await deletePhotoRows(pending, "pending");
+    report.stalePending.deleted = deleted;
+    if (error) report.errors.push(`清殘留佔位失敗：${errMessage(error)}`);
   }
 
   // ---------- 3) 軟刪除超過 30 天的酒譜 ----------
@@ -170,16 +195,16 @@ export async function runCleanup(dryRun: boolean, now = Date.now()): Promise<Cle
   if (expiredErr) throwDbError(expiredErr);
   const expired = (expiredData ?? []).map((r) => r.id as string);
   report.expiredRecipes.found = expired.length;
-  if (!dryRun && expired.length > 0) {
-    // 條件再檢查一次 deleted_at，避免刪到剛被救回的酒譜
-    const { data, error } = await db
-      .from("recipes")
-      .delete()
-      .in("id", expired)
-      .lt("deleted_at", cutoff)
-      .select("id");
-    if (error) report.errors.push(`硬刪酒譜失敗：${error.message}`);
-    else report.expiredRecipes.deleted = data?.length ?? 0;
+  if (!dryRun) {
+    // 分塊刪；條件再檢查一次 deleted_at，避免刪到剛被救回的酒譜。某一塊失敗就停（剩下的隔天再刪）
+    for (const ids of chunks(expired)) {
+      const { data, error } = await db.from("recipes").delete().in("id", ids).lt("deleted_at", cutoff).select("id");
+      if (error) {
+        report.errors.push(`硬刪酒譜失敗：${error.message}`);
+        break;
+      }
+      report.expiredRecipes.deleted += data?.length ?? 0;
+    }
   }
 
   // ---------- 4) 舊的速率事件 ----------

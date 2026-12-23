@@ -363,6 +363,56 @@ describe("換照片時的舊照片處理", () => {
     expect(db.tables.photo_uploads[0].recipe_id).toBe(victim.id);
   });
 
+  it("舊照片只被已軟刪除的別份酒譜用 → 不刪，帳本改綁到那份", async () => {
+    const { id, token } = await ownedWithPhoto("softshared.jpg");
+    const other = legacyRecipe({ photo_url: `${PHOTO_PREFIX}softshared.jpg`, deleted_at: new Date().toISOString() });
+    expect((await patch(id, recipeBody({ photo_url: null }), { "x-recipe-token": token })).status).toBe(200);
+    expect(db.files.has("softshared.jpg")).toBe(true);
+    expect(db.tables.photo_uploads[0].recipe_id).toBe(other.id);
+  });
+
+  describe("同一份酒譜並發 PATCH（releaseOldPhoto 時自己仍在用舊照片）", () => {
+    it("自己這份的 photo_url 仍是舊照片 → 不刪檔，帳本維持綁在自己", async () => {
+      const { releaseOldPhoto } = await import("./recipes");
+      const { id } = await ownedWithPhoto("race.jpg");
+      const url = `${PHOTO_PREFIX}race.jpg`;
+      // 模擬：請求 A 把照片換掉，請求 B 又把照片改回 race.jpg；A 接著處理「舊照片」
+      expect(db.tables.recipes.find((r) => r.id === id)!.photo_url).toBe(url);
+      await releaseOldPhoto(url, id);
+      expect(db.files.has("race.jpg")).toBe(true);
+      expect(db.tables.photo_uploads).toEqual([expect.objectContaining({ path: "race.jpg", recipe_id: id })]);
+    });
+
+    it("自己和別份都在用 → 帳本綁在自己，不會改綁給別人", async () => {
+      const { releaseOldPhoto } = await import("./recipes");
+      const { id } = await ownedWithPhoto("race2.jpg");
+      const url = `${PHOTO_PREFIX}race2.jpg`;
+      legacyRecipe({ photo_url: url, created_at: "2000-01-01T00:00:00.000Z" });
+      db.tables.recipes.reverse(); // 讓別份排在前面
+      await releaseOldPhoto(url, id);
+      expect(db.files.has("race2.jpg")).toBe(true);
+      expect(db.tables.photo_uploads[0].recipe_id).toBe(id);
+    });
+
+    it("帳本未綁定、但自己仍在用 → 綁回自己，不刪檔", async () => {
+      const { releaseOldPhoto } = await import("./recipes");
+      const url = readyPhoto("race3.jpg");
+      const mine = legacyRecipe({ photo_url: url });
+      await releaseOldPhoto(url, mine.id);
+      expect(db.files.has("race3.jpg")).toBe(true);
+      expect(db.tables.photo_uploads[0].recipe_id).toBe(mine.id);
+    });
+
+    it("對照組：沒有任何酒譜在用 → 檔案和帳本都刪掉", async () => {
+      const { releaseOldPhoto } = await import("./recipes");
+      const { id } = await ownedWithPhoto("gone.jpg");
+      db.tables.recipes.find((r) => r.id === id)!.photo_url = null;
+      await releaseOldPhoto(`${PHOTO_PREFIX}gone.jpg`, id);
+      expect(db.files.has("gone.jpg")).toBe(false);
+      expect(db.tables.photo_uploads).toHaveLength(0);
+    });
+  });
+
   it("PATCH 改用別份酒譜的照片 → 400，內容不變", async () => {
     const { id, token } = await ownedWithPhoto("mine.jpg");
     const other = legacyRecipe();
@@ -497,6 +547,53 @@ describe("POST /api/recipes/photo", () => {
     const res = await call(uploadPhoto(photoReq(await jpeg())));
     expect(res.status).toBe(503);
     expect(db.files.size).toBe(0);
+  });
+
+  describe("上傳成功但記帳（finalizePhoto）失敗", () => {
+    const failFinalize = () => {
+      db.failWhen = (q) => q.table === "photo_uploads" && q.action === "update";
+    };
+
+    it("刪檔成功 → 檔案和 pending 佔位都清掉", async () => {
+      failFinalize();
+      const res = await call(uploadPhoto(photoReq(await jpeg())));
+      expect(res.status).toBe(500);
+      expect(db.files.size).toBe(0);
+      expect(db.tables.photo_uploads).toHaveLength(0);
+    });
+
+    it("刪檔也失敗 → 保留 pending 佔位（不留下帳本找不到的檔案），之後排程連檔案一起清掉", async () => {
+      failFinalize();
+      db.failStorageRemove = true;
+      const res = await call(uploadPhoto(photoReq(await jpeg())));
+      expect(res.status).toBe(500);
+      expect(db.files.size).toBe(1);
+      const [path] = [...db.files.keys()];
+      expect(db.tables.photo_uploads).toEqual([expect.objectContaining({ path, status: "pending" })]);
+
+      // 一小時後排程把殘留佔位和檔案一起清掉
+      db.failWhen = null;
+      db.failStorageRemove = false;
+      db.tables.photo_uploads[0].created_at = new Date(Date.now() - 2 * 3600_000).toISOString();
+      vi.stubEnv("PHOTO_CLEANUP_ENABLED", "true");
+      const cron = await call(
+        cronCleanup(new Request(`${ORIGIN}/api/cron/cleanup`, { headers: { authorization: `Bearer ${CRON_SECRET}` } })),
+      );
+      expect(cron.body.stalePending).toMatchObject({ found: 1, deleted: 1 });
+      expect(db.files.size).toBe(0);
+      expect(db.tables.photo_uploads).toHaveLength(0);
+    });
+
+    it("Storage 上傳本身失敗 → 釋放佔位", async () => {
+      const realFrom = db.storage.from;
+      db.storage.from = (bucket: string) => ({
+        ...realFrom(bucket),
+        upload: async () => ({ data: null, error: { message: "upload failed" } }),
+      });
+      const res = await call(uploadPhoto(photoReq(await jpeg())));
+      expect(res.status).toBe(500);
+      expect(db.tables.photo_uploads).toHaveLength(0);
+    });
   });
 
   it("migration 還沒跑（配額函式不存在）→ 503，不會上傳", async () => {
@@ -669,5 +766,132 @@ describe("GET /api/cron/cleanup", () => {
   it("migration 還沒跑 → 503", async () => {
     db.missing.add("photo_uploads");
     expect((await cron()).status).toBe(503);
+  });
+
+  describe("超過 40 筆時 .in(...) 分塊", () => {
+    const sizes = (table: string, column: string) =>
+      db.inCalls.filter((c) => c.table === table && c.column === column).map((c) => c.values.length);
+    const name = (prefix: string, i: number) => `${prefix}-${String(i).padStart(3, "0")}.jpg`;
+
+    /** 100 張孤兒（其中 2 張其實有酒譜在用，分在不同塊）、90 張殘留佔位、95 份過期酒譜 */
+    function seedMany() {
+      const users = [5, 85].map((i) => legacyRecipe({ photo_url: PHOTO_PREFIX + name("orphan", i) }));
+      for (let i = 0; i < 100; i++) readyPhoto(name("orphan", i), { created_at: ago(2 * DAY) });
+      for (let i = 0; i < 90; i++) readyPhoto(name("pending", i), { status: "pending", created_at: ago(2 * 3600_000) });
+      const keep = legacyRecipe({ deleted_at: ago(29 * DAY) });
+      for (let i = 0; i < 95; i++) legacyRecipe({ deleted_at: ago(31 * DAY) });
+      return { users, keep };
+    }
+
+    it("chunks() 每塊最多 40 筆、順序不變", async () => {
+      const { chunks, IN_CHUNK } = await import("./cleanup");
+      expect(IN_CHUNK).toBe(40);
+      const items = Array.from({ length: 81 }, (_, i) => i);
+      const parts = chunks(items);
+      expect(parts.map((p) => p.length)).toEqual([40, 40, 1]);
+      expect(parts.flat()).toEqual(items);
+      expect(chunks([])).toEqual([]);
+    });
+
+    it("真的刪：每個 .in 都 ≤ 40 筆、分成多次查詢，結果和一次查完全一樣", async () => {
+      const { users, keep } = seedMany();
+      vi.stubEnv("PHOTO_CLEANUP_ENABLED", "true");
+      const res = await cron();
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        dryRun: false,
+        orphanPhotos: { found: 100, stillUsed: 2, deleted: 98 },
+        stalePending: { found: 90, deleted: 90 },
+        expiredRecipes: { found: 95, deleted: 95 },
+        errors: [],
+      });
+      expect(Math.max(...db.inCalls.map((c) => c.values.length))).toBeLessThanOrEqual(40);
+      expect(sizes("recipes", "photo_url")).toEqual([40, 40, 20]);
+      expect(sizes("photo_uploads", "path")).toEqual([40, 40, 18, 40, 40, 10]); // 98 張孤兒 + 90 個佔位
+      expect(sizes("recipes", "id")).toEqual([40, 40, 15]);
+
+      // 有酒譜在用的兩張（在第 1、3 塊）保留並補綁；其他全部刪掉
+      expect(db.tables.photo_uploads.map((p) => [p.path, p.recipe_id])).toEqual([
+        [name("orphan", 5), users[0].id],
+        [name("orphan", 85), users[1].id],
+      ]);
+      expect([...db.files.keys()].sort()).toEqual([name("orphan", 5), name("orphan", 85)]);
+      expect(db.tables.recipes.map((r) => r.id).sort()).toEqual([...users.map((u) => u.id), keep.id].sort());
+    });
+
+    it("dry-run 也分塊查「還有沒有人在用」，數量正確，什麼都不刪", async () => {
+      seedMany();
+      const filesBefore = db.files.size;
+      const res = await cron();
+      expect(res.body).toMatchObject({ dryRun: true, orphanPhotos: { found: 100, stillUsed: 2, deleted: 0 } });
+      expect(sizes("recipes", "photo_url")).toEqual([40, 40, 20]);
+      expect(sizes("photo_uploads", "path")).toEqual([]);
+      expect(db.files.size).toBe(filesBefore);
+    });
+
+    it("「誰還在用」的第 2 塊查詢失敗 → 整個中止（500），一張都不刪", async () => {
+      seedMany();
+      vi.stubEnv("PHOTO_CLEANUP_ENABLED", "true");
+      let n = 0;
+      db.failWhen = (q) => q.table === "recipes" && q.action === "select" && !!q.inValues.photo_url && ++n === 2;
+      const filesBefore = db.files.size;
+      const rowsBefore = db.tables.photo_uploads.length;
+      const res = await cron();
+      expect(res.status).toBe(500);
+      expect(db.files.size).toBe(filesBefore);
+      expect(db.tables.photo_uploads).toHaveLength(rowsBefore);
+      expect(db.tables.recipes).toHaveLength(98);
+    });
+
+    it("刪孤兒照片的第 2 塊失敗 → 回報錯誤；第 1 塊已完整刪掉，失敗那塊和之後的檔案、帳本都還在", async () => {
+      seedMany();
+      vi.stubEnv("PHOTO_CLEANUP_ENABLED", "true");
+      let n = 0;
+      db.failWhen = (q) =>
+        q.table === "photo_uploads" && q.action === "delete" && !!q.inValues.path && q.inValues.path.some((p) => String(p).startsWith("orphan-")) && ++n === 2;
+      const res = await cron();
+      expect(res.status).toBe(200);
+      expect(res.body.orphanPhotos).toMatchObject({ found: 100, stillUsed: 2, deleted: 40 });
+      expect((res.body.errors as string[]).some((e) => e.startsWith("刪孤兒照片失敗"))).toBe(true);
+      const orphanRows = db.tables.photo_uploads.filter((p) => String(p.path).startsWith("orphan-"));
+      expect(orphanRows).toHaveLength(60); // 100 − 40
+      // 帳本和檔案一致：留下來的帳本列，檔案都還在；被刪的帳本列，檔案也刪了
+      for (const r of orphanRows) expect(db.files.has(String(r.path))).toBe(true);
+      expect([...db.files.keys()].filter((k) => k.startsWith("orphan-"))).toHaveLength(60);
+      // 其他步驟照常進行
+      expect(res.body.stalePending).toMatchObject({ found: 90, deleted: 90 });
+      expect(res.body.expiredRecipes).toMatchObject({ found: 95, deleted: 95 });
+    });
+
+    it("刪孤兒照片時第 2 塊的 Storage 刪檔失敗 → 那塊帳本補回、回報錯誤", async () => {
+      seedMany();
+      vi.stubEnv("PHOTO_CLEANUP_ENABLED", "true");
+      const fake = db.storage.from("recipe-photos");
+      let n = 0;
+      const realFrom = db.storage.from;
+      db.storage.from = (bucket: string) => ({
+        ...realFrom(bucket),
+        remove: async (paths: string[]) =>
+          ++n === 2 ? { data: null, error: { message: "storage down" } } : fake.remove(paths),
+      });
+      const res = await cron();
+      expect(res.body.orphanPhotos).toMatchObject({ deleted: 40 });
+      expect((res.body.errors as string[]).some((e) => e.includes("storage down"))).toBe(true);
+      const orphanRows = db.tables.photo_uploads.filter((p) => String(p.path).startsWith("orphan-"));
+      expect(orphanRows).toHaveLength(60);
+      for (const r of orphanRows) expect(db.files.has(String(r.path))).toBe(true);
+    });
+
+    it("硬刪酒譜的第 2 塊失敗 → 回報錯誤，只刪了第 1 塊，沒刪到 29 天的", async () => {
+      const { keep } = seedMany();
+      vi.stubEnv("PHOTO_CLEANUP_ENABLED", "true");
+      let n = 0;
+      db.failWhen = (q) => q.table === "recipes" && q.action === "delete" && ++n === 2;
+      const res = await cron();
+      expect(res.body.expiredRecipes).toMatchObject({ found: 95, deleted: 40 });
+      expect((res.body.errors as string[]).some((e) => e.startsWith("硬刪酒譜失敗"))).toBe(true);
+      expect(db.tables.recipes).toHaveLength(98 - 40);
+      expect(db.tables.recipes.map((r) => r.id)).toContain(keep.id);
+    });
   });
 });

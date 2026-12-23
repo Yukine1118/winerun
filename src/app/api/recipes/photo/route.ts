@@ -1,7 +1,7 @@
 // POST /api/recipes/photo：上傳酒譜照片，回傳公開網址
 // 流程：Content-Length 先擋 → 讀檔、檢查 ≤ 2MB → 檔頭判斷格式（不信 file.type）
 //       → 資料庫配額檢查並「先佔位」→ sharp 重新轉檔（清 EXIF／GPS）→ 上傳 → 帳本改成實際大小
-// 任何一步失敗都會釋放佔位；配額以轉檔後實際存檔大小計。
+// 任何一步失敗都會釋放佔位（例外：檔案已上傳但刪不掉 → 保留佔位給排程清）；配額以轉檔後實際存檔大小計。
 import { randomUUID } from "node:crypto";
 import { getAdminSupabase } from "@/lib/supabase/server";
 import { IMAGE_TYPES, sniffImage } from "@/lib/imageSniff";
@@ -54,11 +54,19 @@ export const POST = handle(async (req: Request) => {
     finished = true;
   } finally {
     if (!finished) {
+      // 只有「檔案沒傳上去」或「檔案已經刪掉」才釋放佔位。
+      // 刪檔失敗就保留 pending 列，讓排程（stalePending）之後連檔案一起清掉，不留下帳本找不到的檔案。
+      let fileGone = !uploaded;
       if (uploaded) {
-        const { error } = await storage.remove([path]);
-        if (error) console.error("上傳後記帳失敗，刪除照片也失敗", error);
+        try {
+          const { error } = await storage.remove([path]);
+          if (error) console.error("上傳後記帳失敗，刪除照片也失敗；保留佔位給排程清理", error);
+          else fileGone = true;
+        } catch (err) {
+          console.error("上傳後記帳失敗，刪除照片也失敗；保留佔位給排程清理", err);
+        }
       }
-      await releasePhotoReservation(path);
+      if (fileGone) await releasePhotoReservation(path);
     }
   }
 

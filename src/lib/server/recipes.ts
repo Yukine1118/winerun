@@ -92,7 +92,7 @@ export async function unbindPhoto(path: string, recipeId: string) {
 
 /**
  * 換照片／移除照片後，處理「舊照片」：
- * 只有確定這張照片不屬於別份酒譜（帳本沒有綁到別人、也沒有別份酒譜的 photo_url 是它）才刪掉。
+ * 只有確定這張照片沒人在用（帳本沒有綁到別人、也沒有任何酒譜——包含自己——的 photo_url 是它）才刪掉。
  * 先刪 Storage 檔案再刪帳本（刪檔失敗就只解除綁定，留給排程重試）。
  * 失敗不影響主要操作，只記錄。
  */
@@ -109,16 +109,21 @@ export async function releaseOldPhoto(oldUrl: string, recipeId: string) {
     if (rowErr) throwDbError(rowErr);
     if (row && (row.status !== "ready" || (row.recipe_id && row.recipe_id !== recipeId))) return;
 
-    // 還有別份酒譜（包含已軟刪除的）在用 → 不刪，帳本改綁到那份
-    const { data: others, error: othersErr } = await db
+    // 還有任何酒譜（包含自己這份、包含已軟刪除的）目前的 photo_url 是它 → 不刪。
+    // 會查到自己：同一份酒譜同時被 PATCH 兩次，另一個請求剛把照片改回舊的。
+    // 自己還在用 → 帳本維持綁在自己；只有別份在用 → 帳本改綁到那份。
+    const { data: users, error: usersErr } = await db
       .from("recipes")
       .select("id")
       .eq("photo_url", oldUrl)
-      .neq("id", recipeId)
-      .limit(1);
-    if (othersErr) throw othersErr;
-    if (others && others.length > 0) {
-      if (row) await db.from("photo_uploads").update({ recipe_id: others[0].id }).eq("path", path);
+      .limit(100);
+    if (usersErr) throw usersErr;
+    if (users && users.length > 0) {
+      const owner = users.some((u) => u.id === recipeId) ? recipeId : (users[0].id as string);
+      if (row && row.recipe_id !== owner) {
+        const { error } = await db.from("photo_uploads").update({ recipe_id: owner }).eq("path", path);
+        if (error) console.error("舊照片改綁定失敗", error);
+      }
       return;
     }
 

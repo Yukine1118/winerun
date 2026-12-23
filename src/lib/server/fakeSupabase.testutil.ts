@@ -19,6 +19,10 @@ export class FakeSupabase {
   missing: Set<string>;
   failStorageRemove = false;
   rpcCalls: { name: string; args: Row }[] = [];
+  /** 每次 `.in(col, values)` 的紀錄（檢查有沒有分塊） */
+  inCalls: InCall[] = [];
+  /** 回傳 true 就讓這個查詢失敗（模擬其中一塊出錯） */
+  failWhen: ((q: QueryInfo) => boolean) | null = null;
   private nextRateId = 1;
 
   constructor(opts: FakeOptions = {}) {
@@ -143,6 +147,16 @@ export class FakeSupabase {
 }
 
 type Filter = (row: Row) => boolean;
+export interface InCall {
+  table: string;
+  column: string;
+  values: unknown[];
+}
+export interface QueryInfo {
+  table: string;
+  action: "select" | "insert" | "update" | "delete";
+  inValues: Record<string, unknown[]>;
+}
 
 class Query implements PromiseLike<Result> {
   private action: "select" | "insert" | "update" | "delete" = "select";
@@ -155,6 +169,7 @@ class Query implements PromiseLike<Result> {
   private limitN: number | null = null;
   private orderBy: { col: string; asc: boolean } | null = null;
   private mentions: string[] = [];
+  private inValues: Record<string, unknown[]> = {};
 
   constructor(
     private db: FakeSupabase,
@@ -211,6 +226,8 @@ class Query implements PromiseLike<Result> {
   }
   in(c: string, vs: unknown[]) {
     this.mentions.push(c);
+    this.inValues[c] = [...vs];
+    this.db.inCalls.push({ table: this.table, column: c, values: [...vs] });
     this.filters.push((r) => vs.includes(r[c]));
     return this;
   }
@@ -258,6 +275,9 @@ class Query implements PromiseLike<Result> {
   private run(): Result {
     const err = this.missingError();
     if (err) return { data: null, error: err };
+    if (this.db.failWhen?.({ table: this.table, action: this.action, inValues: this.inValues })) {
+      return { data: null, error: { code: "XX000", message: "injected failure" } };
+    }
     const rows = this.db.tables[this.table];
     const match = (r: Row) => this.filters.every((f) => f(r));
     let out: Row[];

@@ -87,4 +87,30 @@ describe("requireSameOrigin（CSRF）", () => {
     expect(call({ host: "app.example" })).toThrow(ApiError);
     expect(call({ origin: "null", host: "app.example" })).toThrow(ApiError);
   });
+
+  it("只接受 http: / https: 協定", () => {
+    expect(call({ origin: "ftp://app.example", host: "app.example" })).toThrow(ApiError);
+    expect(call({ origin: "ws://app.example", host: "app.example" })).toThrow(ApiError);
+    expect(call({ origin: "chrome-extension://app.example", host: "app.example" })).toThrow(ApiError);
+    expect(call({ origin: "http://app.example", host: "app.example" })).not.toThrow();
+  });
+
+  it("host 大小寫不同也算同源", () => {
+    expect(call({ origin: "https://App.Example", host: "app.example" })).not.toThrow();
+    expect(call({ origin: "https://app.example", host: "APP.EXAMPLE" })).not.toThrow();
+    expect(call({ origin: "https://app.example", "x-forwarded-host": "App.Example, internal", host: "x" })).not.toThrow();
+  });
+
+  it("有 x-forwarded-proto 時協定要一致", () => {
+    expect(call({ origin: "https://app.example", host: "app.example", "x-forwarded-proto": "https" })).not.toThrow();
+    expect(call({ origin: "https://app.example", host: "app.example", "x-forwarded-proto": "HTTPS, http" })).not.toThrow();
+    expect(call({ origin: "http://app.example", host: "app.example", "x-forwarded-proto": "https" })).toThrow(ApiError);
+    expect(call({ origin: "https://app.example", host: "app.example", "x-forwarded-proto": "http" })).toThrow(ApiError);
+  });
+
+  it("本機開發 http://localhost 可以用", () => {
+    expect(call({ origin: "http://localhost:3000", host: "localhost:3000" })).not.toThrow();
+    expect(call({ origin: "http://localhost:3000", host: "localhost:3000", "x-forwarded-proto": "http" })).not.toThrow();
+    expect(call({ origin: "http://localhost:3001", host: "localhost:3000" })).toThrow(ApiError);
+  });
 });
