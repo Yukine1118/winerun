@@ -4,6 +4,7 @@ import { getAdminSupabase } from "@/lib/supabase/server";
 import { RECIPE_PHOTO_BUCKET } from "@/lib/recipe";
 import { ApiError, handle, readJson } from "@/lib/server/api";
 import { photoPathFromUrl, requireRecipeInput } from "@/lib/server/recipes";
+import { isUuid } from "@/lib/uuid";
 
 type Ctx = RouteContext<"/api/recipes/[id]">;
 
@@ -17,6 +18,7 @@ async function removePhoto(url: string | null) {
 
 export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
+  if (!isUuid(id)) throw new ApiError(404, "找不到這份酒譜");
   const input = requireRecipeInput(await readJson(req));
   const db = getAdminSupabase();
 
@@ -40,6 +42,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
 
 export const DELETE = handle(async (_req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
+  if (!isUuid(id)) throw new ApiError(404, "找不到這份酒譜");
   const db = getAdminSupabase();
   const { data, error } = await db.from("recipes").delete().eq("id", id).select("photo_url");
   if (error) throw error;

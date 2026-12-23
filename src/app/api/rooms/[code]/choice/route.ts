@@ -1,5 +1,6 @@
 // POST /api/rooms/ABCD/choice：組員替自己的組選酒（同組任何人都可以選、可以改）
 import { getAdminSupabase } from "@/lib/supabase/server";
+import { optionalUuid } from "@/lib/uuid";
 import {
   ApiError,
   cleanText,
@@ -19,7 +20,7 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/rooms/[c
 
   const drinkName = cleanText(body.drinkName, 40);
   if (!drinkName) throw new ApiError(400, "酒名要 1~40 字");
-  const recipeId = typeof body.recipeId === "string" && body.recipeId ? body.recipeId : null;
+  const recipeId = optionalUuid(body.recipeId);
 
   const round = await getCurrentRound(room);
   if (!round || round.status !== "choosing") throw new ApiError(409, "現在不是選酒時間");
