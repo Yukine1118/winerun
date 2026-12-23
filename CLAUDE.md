@@ -40,6 +40,10 @@
 5. **資料表**定義在 `supabase/migrations/*.sql`，型別對應 `src/lib/types.ts`。改資料表要新增一個編號更大的 SQL 檔，不要改舊的。
 6. API 錯誤用 `throw new ApiError(狀態碼, "中文訊息")`，外層 `handle()` 會轉成 `{ error }` JSON。
 7. 純邏輯（配對、分組、代碼產生）放 `src/lib/*.ts` 並寫 `*.test.ts`。
+8. **酒譜權限（002）**：建立時回傳 editToken（手機存 `winerun:recipeTokens`，資料庫只存雜湊於 `recipe_secrets`）；
+   改刪用 `requireRecipeEditor`（`x-recipe-token` 或管理員 cookie＋Origin 檢查）。刪除是軟刪除（`deleted_at`），
+   30 天後由 `/api/cron/cleanup` 硬刪。照片上傳走 sharp 重新轉檔＋資料庫配額函式（`winerun_*`）。
+   用到 002 的表／欄位／函式時，錯誤要經過 `throwDbError()`（結構不存在 → 提示執行 002，不能放行）。
 
 ## 核心規則：配對演算法（`src/lib/pairing.ts`）
 - 每組的酒送給另一組喝：每組恰好送出一次、恰好收到一次、不能送給自己（無固定點的隨機排列）。

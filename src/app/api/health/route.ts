@@ -36,8 +36,15 @@ export async function GET() {
     report.SUPABASE_SECRET_KEY += " ❌（這格要填 sb_secret_ 開頭的）";
   }
 
-  // 實際連一次資料庫看看
-  for (const table of ["rooms", "room_secrets"]) {
+  // 酒譜保護（002）用到的秘密：只回報有沒有設定，不顯示內容
+  for (const name of ["APP_SECRET", "RECIPE_ADMIN_PASSWORD", "CRON_SECRET"]) {
+    report[name] = process.env[name]?.trim() ? "有設定 ✅" : "沒有設定 ❌";
+  }
+  report.PHOTO_CLEANUP_ENABLED =
+    process.env.PHOTO_CLEANUP_ENABLED?.trim() === "true" ? "true（排程會真的刪除）" : "未開啟（排程只 dry-run）";
+
+  // 實際連一次資料庫看看（後三張是 002 建立的）
+  for (const table of ["rooms", "room_secrets", "recipe_secrets", "photo_uploads", "rate_events"]) {
     try {
       const { error } = await getAdminSupabase().from(table).select("*").limit(1);
       report[`讀取 ${table}`] = error ? `失敗 ❌ ${error.code ?? ""} ${error.message}` : "成功 ✅";

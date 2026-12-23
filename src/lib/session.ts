@@ -68,3 +68,26 @@ export function clearSession(code: string) {
 export function lastNickname(): string {
   return safeGet(NICKNAME_KEY) ?? "";
 }
+
+// ---------- 酒譜編輯鑰匙：建立酒譜的手機才有，修改／刪除時帶在 x-recipe-token ----------
+const RECIPE_TOKENS_KEY = "winerun:recipeTokens";
+
+function loadRecipeTokens(): Record<string, string> {
+  const raw = safeGet(RECIPE_TOKENS_KEY);
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveRecipeToken(recipeId: string, token: string) {
+  safeSet(RECIPE_TOKENS_KEY, JSON.stringify({ ...loadRecipeTokens(), [recipeId]: token }));
+}
+
+export function recipeToken(recipeId: string): string | null {
+  const token = loadRecipeTokens()[recipeId];
+  return typeof token === "string" && token ? token : null;
+}

@@ -43,6 +43,8 @@ export interface Recipe {
   photo_url: string | null;
   created_by: string;
   created_at: string;
+  /** 軟刪除時間（002）；瀏覽器只讀得到 null 的酒譜 */
+  deleted_at?: string | null;
 }
 
 export interface RoomDrink {

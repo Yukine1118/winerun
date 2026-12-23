@@ -5,7 +5,7 @@ import { Button, Card, ErrorText, Input } from "@/components/ui";
 import { callApi } from "@/lib/apiClient";
 import { resizeImage } from "@/lib/imageResize";
 import { BASE_SPIRITS } from "@/lib/recipe";
-import { lastNickname } from "@/lib/session";
+import { lastNickname, recipeToken, saveRecipeToken } from "@/lib/session";
 import type { RecipeDraftData } from "@/lib/recipeDraft";
 import type { Ingredient, Recipe } from "@/lib/types";
 
@@ -84,10 +84,19 @@ export function RecipeForm({
         photo_url: photoUrl,
         created_by: recipe?.created_by ?? lastNickname(),
       };
-      const res = recipe
-        ? await callApi<{ recipe: Recipe }>(`/api/recipes/${recipe.id}`, body, { method: "PATCH" })
-        : await callApi<{ recipe: Recipe }>("/api/recipes", body);
-      onSaved(res.recipe);
+      if (recipe) {
+        // 建立這份酒譜的手機帶編輯鑰匙；管理員靠 cookie（伺服器會檢查）
+        const res = await callApi<{ recipe: Recipe }>(`/api/recipes/${recipe.id}`, body, {
+          method: "PATCH",
+          recipeToken: recipeToken(recipe.id),
+        });
+        onSaved(res.recipe);
+      } else {
+        // 新增成功：把編輯鑰匙存在這支手機（拉霸機「存成酒譜」也走這裡）
+        const res = await callApi<{ recipe: Recipe; editToken?: string }>("/api/recipes", body);
+        if (res.editToken) saveRecipeToken(res.recipe.id, res.editToken);
+        onSaved(res.recipe);
+      }
     } catch (err) {
       setError((err as Error).message);
     } finally {
