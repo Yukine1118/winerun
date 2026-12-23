@@ -19,7 +19,7 @@ export default function RecipesPage() {
     <button
       key={value}
       onClick={() => setBase(value)}
-      className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${
+      className={`min-h-11 shrink-0 rounded-full px-3 py-1.5 text-sm ${
         base === value ? "bg-amber-400 text-zinc-950" : "bg-zinc-800 text-zinc-300"
       }`}
     >
@@ -32,7 +32,7 @@ export default function RecipesPage() {
       <PageHeader
         title="📖 酒譜"
         action={
-          <Link href="/recipes/new" className="font-semibold text-amber-300">
+          <Link href="/recipes/new" className="inline-flex min-h-11 items-center px-1 font-semibold text-amber-300">
             ＋ 新增
           </Link>
         }

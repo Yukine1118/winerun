@@ -25,7 +25,7 @@ export function PageHeader({
 
   return (
     <header className="flex items-center justify-between gap-2">
-      <Link href={target.href} className="shrink-0 text-sm text-zinc-400">
+      <Link href={target.href} className="inline-flex min-h-11 items-center shrink-0 text-sm text-zinc-400">
         ← {target.label}
       </Link>
       <h1 className="truncate text-lg font-black text-amber-400">{title}</h1>

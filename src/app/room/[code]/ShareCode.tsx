@@ -28,7 +28,7 @@ export function ShareCode({ code, compact = false }: { code: string; compact?: b
 
   return (
     <header className="flex items-center justify-between">
-      <Link href="/" className="text-sm text-zinc-400">
+      <Link href="/" className="inline-flex min-h-11 items-center text-sm text-zinc-400">
         ← 首頁
       </Link>
       <div className="text-center">
@@ -37,7 +37,7 @@ export function ShareCode({ code, compact = false }: { code: string; compact?: b
           {code}
         </div>
       </div>
-      <button onClick={share} className="text-sm text-amber-300">
+      <button onClick={share} className="inline-flex min-h-11 items-center px-1 text-sm text-amber-300">
         {copied ? "已複製 ✓" : "邀請"}
       </button>
     </header>

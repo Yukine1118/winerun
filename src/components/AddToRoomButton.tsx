@@ -8,7 +8,15 @@ import { callApi } from "@/lib/apiClient";
 import { lastRoom } from "@/lib/session";
 
 /** 「加入本場酒單」按鈕：這支手機有待過的房間才會出現 */
-export function AddToRoomButton({ name, recipeId = null }: { name: string; recipeId?: string | null }) {
+export function AddToRoomButton({
+  name,
+  recipeId = null,
+  variant = "secondary",
+}: {
+  name: string;
+  recipeId?: string | null;
+  variant?: "primary" | "secondary";
+}) {
   const [room, setRoom] = useState<ReturnType<typeof lastRoom>>(null);
   const [added, setAdded] = useState(false);
   const { busy, error, run } = useAction();
@@ -33,7 +41,7 @@ export function AddToRoomButton({ name, recipeId = null }: { name: string; recip
   return (
     <>
       <Button
-        variant="secondary"
+        variant={variant}
         disabled={busy}
         onClick={async () => {
           const ok = await run(() =>

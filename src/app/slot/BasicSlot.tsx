@@ -60,7 +60,7 @@ export function BasicSlot() {
         setSource(value);
         setResult(null);
       }}
-      className={`rounded-full px-3 py-1.5 text-sm ${
+      className={`min-h-11 rounded-full px-3 py-1.5 text-sm ${
         effective === value ? "bg-amber-400 text-zinc-950" : "bg-zinc-800 text-zinc-300"
       }`}
     >
@@ -71,7 +71,7 @@ export function BasicSlot() {
   return (
     <>
       {hasBoth && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {sourceChip("all", `全部 (${mergeNames(roomDrinks, recipeNames).length})`)}
           {sourceChip("room", `本場酒單 (${roomDrinks.length})`)}
           {sourceChip("recipes", `酒譜 (${recipeNames.length})`)}
@@ -97,7 +97,7 @@ export function BasicSlot() {
             <div className="text-sm text-zinc-400">抽到了</div>
             <div className="my-1 text-3xl font-black text-amber-400">{result}</div>
             {matched && (
-              <Link href={`/recipes/${matched.id}`} className="text-sm text-amber-300 underline">
+              <Link href={`/recipes/${matched.id}`} className="inline-flex min-h-11 items-center text-sm text-amber-300 underline">
                 📖 看酒譜
               </Link>
             )}

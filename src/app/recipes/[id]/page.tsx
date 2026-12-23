@@ -1,14 +1,14 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { AddToRoomButton } from "@/components/AddToRoomButton";
 import { PageHeader } from "@/components/PageHeader";
 import { Button, Card, ErrorText } from "@/components/ui";
 import { useAction } from "@/hooks/useAction";
 import { useRecipe } from "@/hooks/useRecipes";
 import { callApi } from "@/lib/apiClient";
-import { lastRoom } from "@/lib/session";
 
 export default function RecipePage() {
   return (
@@ -23,15 +23,6 @@ function RecipeDetail() {
   const router = useRouter();
   const { recipe, status } = useRecipe(id);
   const { busy, error, run } = useAction();
-  const [room, setRoom] = useState<ReturnType<typeof lastRoom>>(null);
-  const [added, setAdded] = useState(false);
-
-  useEffect(() => {
-    /* eslint-disable react-hooks/set-state-in-effect -- 每次回到這頁都重新讀取房間 */
-    setRoom(lastRoom());
-    setAdded(false);
-    /* eslint-enable react-hooks/set-state-in-effect */
-  }, []);
 
   const header = <PageHeader title="酒譜" back={{ href: "/recipes", label: "酒譜" }} />;
   if (status === "loading") return <>{header}<p className="py-20 text-center text-zinc-400">載入中…</p></>;
@@ -46,18 +37,6 @@ function RecipeDetail() {
     );
   }
 
-  async function addToRoom() {
-    if (!room || !recipe) return;
-    const ok = await run(() =>
-      callApi(`/api/rooms/${room.code}/drinks`, {
-        playerId: room.session.playerId,
-        name: recipe.name,
-        recipeId: recipe.id,
-      }),
-    );
-    if (ok) setAdded(true);
-  }
-
   async function remove() {
     if (!recipe || !confirm(`確定刪除「${recipe.name}」？刪除後無法復原`)) return;
     const ok = await run(() => callApi(`/api/recipes/${recipe.id}`, {}, { method: "DELETE" }));
@@ -70,7 +49,7 @@ function RecipeDetail() {
         title={recipe.name}
         back={{ href: "/recipes", label: "酒譜" }}
         action={
-          <Link href={`/recipes/${recipe.id}/edit`} className="text-amber-300">
+          <Link href={`/recipes/${recipe.id}/edit`} className="inline-flex min-h-11 items-center px-1 text-amber-300">
             編輯
           </Link>
         }
@@ -119,19 +98,8 @@ function RecipeDetail() {
 
       <ErrorText>{error}</ErrorText>
 
-      {room &&
-        (added ? (
-          <Link
-            href={`/room/${room.code}`}
-            className="rounded-xl bg-emerald-600 py-3 text-center font-semibold text-white"
-          >
-            ✓ 已加入酒單，回房間 {room.code}
-          </Link>
-        ) : (
-          <Button disabled={busy} onClick={addToRoom}>
-            ＋ 加入本場酒單（房間 {room.code}）
-          </Button>
-        ))}
+      {/* 這支手機有待過的房間才會出現（和拉霸機共用同一顆按鈕） */}
+      <AddToRoomButton key={recipe.id} name={recipe.name} recipeId={recipe.id} variant="primary" />
 
       <Button variant="ghost" className="text-rose-400" disabled={busy} onClick={remove}>
         刪除這份酒譜

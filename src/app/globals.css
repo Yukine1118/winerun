@@ -11,6 +11,8 @@ body {
     -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei",
     system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
+  /* 很長的暱稱、酒名（沒有空白的英文或網址）也要能換行，不會把手機版面撐破 */
+  overflow-wrap: anywhere;
 }
 
 /* 公布結果時，一張一張浮現 */

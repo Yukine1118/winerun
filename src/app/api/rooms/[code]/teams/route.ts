@@ -3,8 +3,6 @@ import { getAdminSupabase } from "@/lib/supabase/server";
 import { MAX_TEAMS, defaultTeamName, normalizeTeamName } from "@/lib/grouping";
 import { ApiError, handle, readJson, requireHost, requireLobby } from "@/lib/server/api";
 
-
-
 export const POST = handle(async (req: Request, ctx: RouteContext<"/api/rooms/[code]/teams">) => {
   const { code } = await ctx.params;
   const room = await requireHost(req, code);
