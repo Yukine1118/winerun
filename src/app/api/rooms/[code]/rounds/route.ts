@@ -25,6 +25,8 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/rooms/[c
 
   const roundNo = room.current_round + 1;
   const { error: roundErr } = await db.from("rounds").insert({ room_id: room.id, round_no: roundNo });
+  // 23505 = 這一輪已經建立了（例如主持人連按兩次），不要變成 500
+  if (roundErr?.code === "23505") throw new ApiError(409, "這一輪已經開始了");
   if (roundErr) throw roundErr;
 
   const { error: roomErr } = await db

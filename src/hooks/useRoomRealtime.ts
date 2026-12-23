@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ROOM_LIFETIME_MS } from "@/lib/roomCode";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 import type { Pairing, Player, Room, RoomDrink, Round, Team, TeamChoice } from "@/lib/types";
 
@@ -16,11 +17,10 @@ export interface RoomSnapshot {
 }
 
 const ROOM_TABLES = ["teams", "players", "room_drinks", "rounds", "team_choices", "pairings"] as const;
-const LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 
 async function fetchSnapshot(code: string): Promise<RoomSnapshot | null> {
   const db = getBrowserSupabase();
-  const since = new Date(Date.now() - LIFETIME_MS).toISOString();
+  const since = new Date(Date.now() - ROOM_LIFETIME_MS).toISOString();
   const { data: room, error } = await db
     .from("rooms")
     .select("*")

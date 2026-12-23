@@ -2,6 +2,9 @@
 export const ROOM_CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const ROOM_CODE_LENGTH = 4;
 
+/** 房間代碼在這段時間內不會重複；查詢時也只找這段時間內建立的房間（伺服器和瀏覽器共用） */
+export const ROOM_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
+
 export function generateRoomCode(random: () => number = Math.random): string {
   let code = "";
   for (let i = 0; i < ROOM_CODE_LENGTH; i++) {

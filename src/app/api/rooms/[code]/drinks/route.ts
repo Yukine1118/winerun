@@ -1,5 +1,6 @@
 // POST /api/rooms/ABCD/drinks：房間裡任何人都可以把酒加到「本場酒單」
 import { getAdminSupabase } from "@/lib/supabase/server";
+import { optionalUuid } from "@/lib/uuid";
 import { ApiError, cleanText, findRoomByCode, handle, readJson, requirePlayer } from "@/lib/server/api";
 
 const MAX_DRINKS = 100;
@@ -12,7 +13,7 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/rooms/[c
 
   const name = cleanText(body.name, 40);
   if (!name) throw new ApiError(400, "酒名要 1~40 字");
-  const recipeId = typeof body.recipeId === "string" && body.recipeId ? body.recipeId : null;
+  const recipeId = optionalUuid(body.recipeId);
 
   const db = getAdminSupabase();
   const { data: existing, error: listErr } = await db

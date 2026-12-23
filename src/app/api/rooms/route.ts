@@ -1,7 +1,7 @@
 // POST /api/rooms：建立房間（建立者就是主持人）
 import { getAdminSupabase } from "@/lib/supabase/server";
-import { generateRoomCode, normalizeNickname } from "@/lib/roomCode";
-import { ApiError, ROOM_LIFETIME_MS, handle, hashToken, newHostToken, readJson } from "@/lib/server/api";
+import { ROOM_LIFETIME_MS, generateRoomCode, normalizeNickname } from "@/lib/roomCode";
+import { ApiError, handle, hashToken, newHostToken, readJson } from "@/lib/server/api";
 
 export const POST = handle(async (req: Request) => {
   const body = await readJson(req);

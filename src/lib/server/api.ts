@@ -1,11 +1,9 @@
 // API 路由共用的小工具（只在伺服器端執行）
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { getAdminSupabase } from "@/lib/supabase/server";
-import { normalizeRoomCode } from "@/lib/roomCode";
+import { ROOM_LIFETIME_MS, normalizeRoomCode } from "@/lib/roomCode";
+import { isUuid } from "@/lib/uuid";
 import type { Room, Round } from "@/lib/types";
-
-/** 房間代碼在這段時間內不會重複；查詢時也只找這段時間內建立的房間 */
-export const ROOM_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** 用來在程式裡「丟出」一個帶 HTTP 狀態碼的錯誤 */
 export class ApiError extends Error {
@@ -116,7 +114,7 @@ export async function requireHost(req: Request, rawCode: string): Promise<Room> 
 
 /** 確認玩家屬於這個房間 */
 export async function requirePlayer(roomId: string, playerId: unknown) {
-  if (typeof playerId !== "string" || !playerId) throw new ApiError(400, "缺少玩家資訊");
+  if (!isUuid(playerId)) throw new ApiError(400, "缺少玩家資訊");
   const { data, error } = await getAdminSupabase()
     .from("players")
     .select("*")
