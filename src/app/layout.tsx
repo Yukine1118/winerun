@@ -1,10 +1,17 @@
 import type { Metadata, Viewport } from "next";
+import { SITE_NAME, metadataForPath, siteOrigin } from "@/lib/site";
 import "./globals.css";
 
+const home = metadataForPath("/");
+
 export const metadata: Metadata = {
-  title: "酒精路跑",
-  description: "和朋友一起玩的酒精路跑小幫手：分組、抽酒、酒譜、拉霸機",
-  appleWebApp: { capable: true, title: "酒精路跑", statusBarStyle: "black-translucent" },
+  ...home,
+  metadataBase: new URL(siteOrigin()),
+  title: {
+    default: SITE_NAME,
+    template: `%s｜${SITE_NAME}`,
+  },
+  appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {
